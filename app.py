@@ -9,6 +9,9 @@ from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "mytube-secret-key-2026")
+from datetime import timedelta
+app.permanent_session_lifetime = timedelta(days=30)
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=True)
 os.makedirs("uploads", exist_ok=True)
 
 cloudinary.config(
@@ -312,6 +315,7 @@ def signup():
     try:
         with db() as c:
             cur = c.execute("INSERT INTO users(username,password) VALUES(?,?)", (username, generate_password_hash(password)))
+            session.permanent = True
             session["uid"] = cur.lastrowid
         session["user"] = username
     except sqlite3.IntegrityError:
@@ -323,6 +327,7 @@ def login():
     with db() as c:
         u = c.execute("SELECT id, username, password FROM users WHERE username=?", (request.form["username"].strip(),)).fetchone()
     if u and check_password_hash(u[2], request.form["password"]):
+        session.permanent = True
         session["uid"] = u[0]
         session["user"] = u[1]
         return redirect("/")
